@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.TeamMemberMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.TeamMember">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="team_id" property="teamId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="role" property="role" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="joined_at" property="joinedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 队伍成员详情映射（包含用户信息） -->
+    <resultMap id="TeamMemberDetailResultMap" type="java.util.Map">
+        <result column="id" property="id" jdbcType="BIGINT"/>
+        <result column="team_id" property="teamId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="avatar" property="avatar" jdbcType="LONGVARCHAR"/>
+        <result column="role" property="role" jdbcType="VARCHAR"/>
+        <result column="joined_at" property="joinedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, team_id, user_id, role, joined_at
+    </sql>
+
+    <!-- 根据队伍ID查找成员 -->
+    <select id="findByTeamId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM team_members
+        WHERE team_id = #{teamId}
+        ORDER BY joined_at ASC
+    </select>
+
+    <!-- 根据用户ID查找成员关系 -->
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM team_members
+        WHERE user_id = #{userId}
+        ORDER BY joined_at DESC
+    </select>
+
+    <!-- 检查用户是否在队伍中 -->
+    <select id="countByUserId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM team_members tm
+        INNER JOIN teams t ON tm.team_id = t.id
+        WHERE tm.user_id = #{userId} AND t.status = 'ACTIVE'
+    </select>
+
+    <!-- 获取队伍成员详情（包含用户信息） -->
+    <select id="findTeamMembersWithUserInfo" resultMap="TeamMemberDetailResultMap">
+        SELECT tm.id, tm.team_id, tm.user_id, u.username, u.avatar, tm.role, tm.joined_at
+        FROM team_members tm
+        LEFT JOIN users u ON tm.user_id = u.id
+        WHERE tm.team_id = #{teamId}
+        ORDER BY tm.role DESC, tm.joined_at ASC
+    </select>
+
+    <!-- 检查用户是否在指定队伍中 -->
+    <select id="checkUserInTeam" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM team_members tm
+        INNER JOIN teams t ON tm.team_id = t.id
+        WHERE tm.user_id = #{userId} AND tm.team_id = #{teamId} AND t.status = 'ACTIVE'
+    </select>
+
+    <!-- 检查用户是否为队长 -->
+    <select id="checkUserIsCaptain" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM team_members tm
+        INNER JOIN teams t ON tm.team_id = t.id
+        WHERE tm.user_id = #{userId} AND tm.team_id = #{teamId} 
+              AND tm.role = 'CAPTAIN' AND t.status = 'ACTIVE'
+    </select>
+
+    <!-- 统计队伍成员数量 -->
+    <select id="countTeamMembers" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM team_members
+        WHERE team_id = #{teamId}
+    </select>
+
+    <!-- 检查队伍是否已满（假设最大成员数为4） -->
+    <select id="checkTeamFull" resultType="java.lang.Boolean">
+        SELECT COUNT(*) >= 4
+        FROM team_members
+        WHERE team_id = #{teamId}
+    </select>
+
+    <!-- 获取队伍队长信息 -->
+    <select id="findTeamCaptain" resultMap="TeamMemberDetailResultMap">
+        SELECT tm.id, tm.team_id, tm.user_id, u.username, u.avatar, tm.role, tm.joined_at
+        FROM team_members tm
+        LEFT JOIN users u ON tm.user_id = u.id
+        WHERE tm.team_id = #{teamId} AND tm.role = 'CAPTAIN'
+    </select>
+
+    <!-- 更新成员角色 -->
+    <update id="updateMemberRole">
+        UPDATE team_members
+        SET role = #{role}
+        WHERE team_id = #{teamId} AND user_id = #{userId}
+    </update>
+
+    <!-- 删除队伍所有成员 -->
+    <delete id="deleteByTeamId">
+        DELETE FROM team_members
+        WHERE team_id = #{teamId}
+    </delete>
+
+    <!-- 删除用户所有队伍关系 -->
+    <delete id="deleteByUserId">
+        DELETE FROM team_members
+        WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

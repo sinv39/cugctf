@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.ProblemSubmissionMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.ProblemSubmission">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="problem_id" property="problemId" jdbcType="BIGINT"/>
+        <result column="team_id" property="teamId" jdbcType="BIGINT"/>
+        <result column="submitted_by" property="submittedBy" jdbcType="BIGINT"/>
+        <result column="answer" property="answer" jdbcType="VARCHAR"/>
+        <result column="is_correct" property="isCorrect" jdbcType="BOOLEAN"/>
+        <result column="score" property="score" jdbcType="INTEGER"/>
+        <result column="submitted_at" property="submittedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 提交记录详情映射（包含题目和队伍信息） -->
+    <resultMap id="SubmissionDetailResultMap" type="java.util.Map">
+        <result column="id" property="id" jdbcType="BIGINT"/>
+        <result column="problem_id" property="problemId" jdbcType="BIGINT"/>
+        <result column="problem_name" property="problemName" jdbcType="VARCHAR"/>
+        <result column="team_id" property="teamId" jdbcType="BIGINT"/>
+        <result column="team_name" property="teamName" jdbcType="VARCHAR"/>
+        <result column="submitted_by" property="submittedBy" jdbcType="BIGINT"/>
+        <result column="submitter_name" property="submitterName" jdbcType="VARCHAR"/>
+        <result column="answer" property="answer" jdbcType="VARCHAR"/>
+        <result column="is_correct" property="isCorrect" jdbcType="BOOLEAN"/>
+        <result column="score" property="score" jdbcType="INTEGER"/>
+        <result column="submitted_at" property="submittedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, problem_id, team_id, submitted_by, answer, is_correct, score, submitted_at
+    </sql>
+
+    <!-- 根据队伍ID查找提交记录 -->
+    <select id="findByTeamId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problem_submissions
+        WHERE team_id = #{teamId}
+        ORDER BY submitted_at DESC
+    </select>
+
+    <!-- 根据题目ID查找提交记录 -->
+    <select id="findByProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problem_submissions
+        WHERE problem_id = #{problemId}
+        ORDER BY submitted_at DESC
+    </select>
+
+    <!-- 根据队伍和题目查找提交记录 -->
+    <select id="findByTeamIdAndProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problem_submissions
+        WHERE team_id = #{teamId} AND problem_id = #{problemId}
+    </select>
+
+    <!-- 统计队伍正确提交数量 -->
+    <select id="countCorrectSubmissionsByTeamId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM problem_submissions
+        WHERE team_id = #{teamId} AND is_correct = true
+    </select>
+
+    <!-- 统计队伍总分 -->
+    <select id="sumScoreByTeamId" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(score), 0)
+        FROM problem_submissions
+        WHERE team_id = #{teamId} AND is_correct = true
+    </select>
+
+    <!-- 获取队伍提交详情 -->
+    <select id="findTeamSubmissionsWithDetail" resultMap="SubmissionDetailResultMap">
+        SELECT ps.id, ps.problem_id, p.name as problem_name, ps.team_id, t.name as team_name,
+               ps.submitted_by, u.username as submitter_name, ps.answer, ps.is_correct, 
+               ps.score, ps.submitted_at
+        FROM problem_submissions ps
+        LEFT JOIN problems p ON ps.problem_id = p.id
+        LEFT JOIN teams t ON ps.team_id = t.id
+        LEFT JOIN users u ON ps.submitted_by = u.id
+        WHERE ps.team_id = #{teamId}
+        ORDER BY ps.submitted_at DESC
+    </select>
+
+    <!-- 分页查询提交记录 -->
+    <select id="findSubmissionsWithPage" resultMap="SubmissionDetailResultMap">
+        SELECT ps.id, ps.problem_id, p.name as problem_name, ps.team_id, t.name as team_name,
+               ps.submitted_by, u.username as submitter_name, ps.answer, ps.is_correct, 
+               ps.score, ps.submitted_at
+        FROM problem_submissions ps
+        LEFT JOIN problems p ON ps.problem_id = p.id
+        LEFT JOIN teams t ON ps.team_id = t.id
+        LEFT JOIN users u ON ps.submitted_by = u.id
+        WHERE 1=1
+        <if test="problemId != null">
+            AND ps.problem_id = #{problemId}
+        </if>
+        <if test="teamId != null">
+            AND ps.team_id = #{teamId}
+        </if>
+        <if test="competitionId != null">
+            AND p.competition_id = #{competitionId}
+        </if>
+        <if test="isCorrect != null">
+            AND ps.is_correct = #{isCorrect}
+        </if>
+        <if test="startTime != null">
+            AND ps.submitted_at &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND ps.submitted_at &lt;= #{endTime}
+        </if>
+        ORDER BY ps.submitted_at DESC
+    </select>
+
+    <!-- 统计提交记录数量 -->
+    <select id="countSubmissions" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM problem_submissions ps
+        LEFT JOIN problems p ON ps.problem_id = p.id
+        WHERE 1=1
+        <if test="problemId != null">
+            AND ps.problem_id = #{problemId}
+        </if>
+        <if test="teamId != null">
+            AND ps.team_id = #{teamId}
+        </if>
+        <if test="competitionId != null">
+            AND p.competition_id = #{competitionId}
+        </if>
+        <if test="isCorrect != null">
+            AND ps.is_correct = #{isCorrect}
+        </if>
+        <if test="startTime != null">
+            AND ps.submitted_at &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND ps.submitted_at &lt;= #{endTime}
+        </if>
+    </select>
+
+    <!-- 获取排行榜数据 -->
+    <select id="getLeaderboard" resultType="java.util.Map">
+        SELECT 
+            t.id as teamId,
+            t.name as teamName,
+            COUNT(ps.id) as solvedCount,
+            COALESCE(SUM(ps.score), 0) as totalScore,
+            MIN(ps.submitted_at) as firstSolveTime
+        FROM teams t
+        LEFT JOIN problem_submissions ps ON t.id = ps.team_id AND ps.is_correct = true
+        LEFT JOIN problems p ON ps.problem_id = p.id AND p.competition_id = #{competitionId}
+        WHERE t.status = 'ACTIVE'
+        GROUP BY t.id, t.name
+        HAVING solvedCount > 0
+        ORDER BY solvedCount DESC, totalScore DESC, firstSolveTime ASC
+    </select>
+
+</mapper>

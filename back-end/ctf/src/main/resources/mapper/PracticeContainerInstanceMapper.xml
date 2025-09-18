@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.PracticeContainerInstanceMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.PracticeContainerInstance">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="problem_id" property="problemId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="container_id" property="containerId" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="access_url" property="accessUrl" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, problem_id, user_id, container_id, status, access_url, created_at, updated_at
+    </sql>
+
+    <!-- 根据用户ID和题目ID查找容器实例 -->
+    <select id="findByUserIdAndProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_container_instances
+        WHERE user_id = #{userId} AND problem_id = #{problemId}
+    </select>
+
+    <!-- 根据容器ID查找容器实例 -->
+    <select id="findByContainerId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_container_instances
+        WHERE container_id = #{containerId}
+    </select>
+
+    <!-- 更新容器状态 -->
+    <update id="updateContainerStatus">
+        UPDATE practice_container_instances
+        SET status = #{status},
+            updated_at = NOW()
+        <if test="containerId != null">
+            , container_id = #{containerId}
+        </if>
+        <if test="accessUrl != null">
+            , access_url = #{accessUrl}
+        </if>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

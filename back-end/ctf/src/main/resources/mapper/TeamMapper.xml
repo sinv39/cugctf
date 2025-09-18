@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.TeamMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.Team">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="captain_id" property="captainId" jdbcType="BIGINT"/>
+        <result column="status" property="status" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="dissolved_at" property="dissolvedAt" jdbcType="TIMESTAMP"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 队伍详情映射（包含队长信息） -->
+    <resultMap id="TeamDetailResultMap" type="com.cugctf.entity.Team" extends="BaseResultMap">
+        <result column="captain_name" property="captainName" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, name, captain_id, status, dissolved_at, created_at, updated_at
+    </sql>
+
+    <!-- 根据队长ID查找队伍 -->
+    <select id="findByCaptainId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM teams
+        WHERE captain_id = #{captainId} AND status = 'ACTIVE'
+    </select>
+
+    <!-- 根据用户ID查找用户所在的队伍 -->
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT t.id, t.name, t.captain_id, t.status, t.dissolved_at, t.created_at, t.updated_at
+        FROM teams t
+        INNER JOIN team_members tm ON t.id = tm.team_id
+        WHERE tm.user_id = #{userId} AND t.status = 'ACTIVE'
+    </select>
+
+    <!-- 根据队伍ID获取队伍详情（包含队长信息） -->
+    <select id="findTeamDetailById" resultMap="TeamDetailResultMap">
+        SELECT t.id, t.name, t.captain_id, t.status, t.dissolved_at, t.created_at, t.updated_at,
+               u.username as captain_name
+        FROM teams t
+        LEFT JOIN users u ON t.captain_id = u.id
+        WHERE t.id = #{teamId}
+    </select>
+
+    <!-- 分页查询队伍列表 -->
+    <select id="findTeamsWithPage" resultMap="TeamDetailResultMap">
+        SELECT t.id, t.name, t.captain_id, t.status, t.dissolved_at, t.created_at, t.updated_at,
+               u.username as captain_name
+        FROM teams t
+        LEFT JOIN users u ON t.captain_id = u.id
+        WHERE 1=1
+        <if test="status != null">
+            AND t.status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (t.name LIKE CONCAT('%', #{keyword}, '%') OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY t.created_at DESC
+    </select>
+
+    <!-- 统计队伍数量 -->
+    <select id="countTeams" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM teams
+        WHERE 1=1
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <!-- 更新队伍状态 -->
+    <update id="updateTeamStatus">
+        UPDATE teams
+        SET status = #{status},
+            updated_at = NOW()
+        <if test="status == 'DISSOLVED'">
+            , dissolved_at = NOW()
+        </if>
+        WHERE id = #{teamId}
+    </update>
+
+</mapper>

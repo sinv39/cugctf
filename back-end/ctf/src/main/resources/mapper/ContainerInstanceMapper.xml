@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.ContainerInstanceMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.ContainerInstance">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="problem_id" property="problemId" jdbcType="BIGINT"/>
+        <result column="team_id" property="teamId" jdbcType="BIGINT"/>
+        <result column="container_id" property="containerId" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="access_url" property="accessUrl" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, problem_id, team_id, container_id, status, access_url, created_at, updated_at
+    </sql>
+
+    <!-- 根据队伍ID和题目ID查找容器实例 -->
+    <select id="findByTeamIdAndProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM container_instances
+        WHERE team_id = #{teamId} AND problem_id = #{problemId}
+    </select>
+
+    <!-- 根据容器ID查找容器实例 -->
+    <select id="findByContainerId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM container_instances
+        WHERE container_id = #{containerId}
+    </select>
+
+    <!-- 根据状态查找容器实例 -->
+    <select id="findByStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM container_instances
+        WHERE status = #{status}
+        ORDER BY updated_at DESC
+    </select>
+
+    <!-- 分页查询容器实例 -->
+    <select id="findContainerInstancesWithPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM container_instances
+        WHERE 1=1
+        <if test="problemId != null">
+            AND problem_id = #{problemId}
+        </if>
+        <if test="teamId != null">
+            AND team_id = #{teamId}
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="startTime != null">
+            AND created_at &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND created_at &lt;= #{endTime}
+        </if>
+        ORDER BY updated_at DESC
+    </select>
+
+    <!-- 统计容器实例数量 -->
+    <select id="countContainerInstances" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM container_instances
+        WHERE 1=1
+        <if test="problemId != null">
+            AND problem_id = #{problemId}
+        </if>
+        <if test="teamId != null">
+            AND team_id = #{teamId}
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="startTime != null">
+            AND created_at &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND created_at &lt;= #{endTime}
+        </if>
+    </select>
+
+    <!-- 更新容器状态 -->
+    <update id="updateContainerStatus">
+        UPDATE container_instances
+        SET status = #{status},
+            updated_at = NOW()
+        <if test="containerId != null">
+            , container_id = #{containerId}
+        </if>
+        <if test="accessUrl != null">
+            , access_url = #{accessUrl}
+        </if>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除过期容器实例 -->
+    <delete id="deleteExpiredContainers">
+        DELETE FROM container_instances
+        WHERE status = 'STOPPED' AND updated_at &lt; #{expiredTime}
+    </delete>
+
+</mapper>

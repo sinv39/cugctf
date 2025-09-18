@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.PracticeSubmissionMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.PracticeSubmission">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="problem_id" property="problemId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="answer" property="answer" jdbcType="VARCHAR"/>
+        <result column="is_correct" property="isCorrect" jdbcType="BOOLEAN"/>
+        <result column="submitted_at" property="submittedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, problem_id, user_id, answer, is_correct, submitted_at
+    </sql>
+
+    <!-- 根据用户ID查找提交记录 -->
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_submissions
+        WHERE user_id = #{userId}
+        ORDER BY submitted_at DESC
+    </select>
+
+    <!-- 根据题目ID查找提交记录 -->
+    <select id="findByProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_submissions
+        WHERE problem_id = #{problemId}
+        ORDER BY submitted_at DESC
+    </select>
+
+    <!-- 根据用户和题目查找提交记录 -->
+    <select id="findByUserIdAndProblemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_submissions
+        WHERE user_id = #{userId} AND problem_id = #{problemId}
+        ORDER BY submitted_at DESC
+    </select>
+
+    <!-- 统计用户正确提交数量 -->
+    <select id="countCorrectSubmissionsByUserId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM practice_submissions
+        WHERE user_id = #{userId} AND is_correct = true
+    </select>
+
+</mapper>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.RefreshTokenMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.RefreshToken">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="token" property="token" jdbcType="VARCHAR"/>
+        <result column="expires_at" property="expiresAt" jdbcType="TIMESTAMP"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, user_id, token, expires_at, created_at, updated_at
+    </sql>
+
+    <!-- 根据令牌查找 -->
+    <select id="findByToken" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM refresh_tokens
+        WHERE token = #{token}
+    </select>
+
+    <!-- 根据用户ID查找 -->
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM refresh_tokens
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 删除过期令牌 -->
+    <delete id="deleteExpiredTokens">
+        DELETE FROM refresh_tokens
+        WHERE expires_at &lt; #{now}
+    </delete>
+
+    <!-- 删除用户的所有令牌 -->
+    <delete id="deleteByUserId">
+        DELETE FROM refresh_tokens
+        WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 检查令牌是否有效 -->
+    <select id="checkTokenValid" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM refresh_tokens
+        WHERE token = #{token} AND expires_at &gt; #{now}
+    </select>
+
+    <!-- 统计用户令牌数量 -->
+    <select id="countTokensByUserId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM refresh_tokens
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 获取即将过期的令牌 -->
+    <select id="findExpiringTokens" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM refresh_tokens
+        WHERE expires_at &lt;= #{expireTime} AND expires_at &gt; #{now}
+        ORDER BY expires_at ASC
+    </select>
+
+</mapper>

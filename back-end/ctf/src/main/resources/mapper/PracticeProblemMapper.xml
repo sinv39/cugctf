@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.PracticeProblemMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.PracticeProblem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="LONGVARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="category" property="category" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="difficulty" property="difficulty" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="flag" property="flag" jdbcType="VARCHAR"/>
+        <result column="file_path" property="filePath" jdbcType="VARCHAR"/>
+        <result column="file_url" property="fileUrl" jdbcType="VARCHAR"/>
+        <result column="docker_image" property="dockerImage" jdbcType="VARCHAR"/>
+        <result column="is_public" property="isPublic" jdbcType="BOOLEAN"/>
+        <result column="is_active" property="isActive" jdbcType="BOOLEAN"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 训练题目详情映射（包含解决状态和容器状态） -->
+    <resultMap id="PracticeProblemDetailResultMap" type="java.util.Map">
+        <result column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="LONGVARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR"/>
+        <result column="category" property="category" jdbcType="VARCHAR"/>
+        <result column="difficulty" property="difficulty" jdbcType="VARCHAR"/>
+        <result column="flag" property="flag" jdbcType="VARCHAR"/>
+        <result column="file_path" property="filePath" jdbcType="VARCHAR"/>
+        <result column="file_url" property="fileUrl" jdbcType="VARCHAR"/>
+        <result column="docker_image" property="dockerImage" jdbcType="VARCHAR"/>
+        <result column="is_public" property="isPublic" jdbcType="BOOLEAN"/>
+        <result column="is_active" property="isActive" jdbcType="BOOLEAN"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_by_name" property="createdByName" jdbcType="VARCHAR"/>
+        <result column="is_solved" property="isSolved" jdbcType="BOOLEAN"/>
+        <result column="container_status" property="containerStatus" jdbcType="VARCHAR"/>
+        <result column="access_url" property="accessUrl" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, name, description, type, category, difficulty, flag, 
+        file_path, file_url, docker_image, is_public, is_active, 
+        created_by, created_at, updated_at
+    </sql>
+
+    <!-- 查找公开的训练题目 -->
+    <select id="findPublicProblems" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_problems
+        WHERE is_public = true AND is_active = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据类型查找训练题目 -->
+    <select id="findByType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_problems
+        WHERE type = #{type} AND is_public = true AND is_active = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据分类查找训练题目 -->
+    <select id="findByCategory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_problems
+        WHERE category = #{category} AND is_public = true AND is_active = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据难度查找训练题目 -->
+    <select id="findByDifficulty" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM practice_problems
+        WHERE difficulty = #{difficulty} AND is_public = true AND is_active = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 获取训练题目详情（包含解决状态和容器状态） -->
+    <select id="findPracticeProblemDetailById" resultMap="PracticeProblemDetailResultMap">
+        SELECT pp.id, pp.name, pp.description, pp.type, pp.category, pp.difficulty,
+               pp.flag, pp.file_path, pp.file_url, pp.docker_image, pp.is_public, pp.is_active,
+               pp.created_by, pp.created_at, pp.updated_at,
+               u.username as created_by_name,
+               CASE WHEN ps.id IS NOT NULL THEN true ELSE false END as is_solved,
+               pci.status as container_status, pci.access_url
+        FROM practice_problems pp
+        LEFT JOIN users u ON pp.created_by = u.id
+        LEFT JOIN practice_submissions ps ON pp.id = ps.problem_id AND ps.user_id = #{userId}
+        LEFT JOIN practice_container_instances pci ON pp.id = pci.problem_id AND pci.user_id = #{userId}
+        WHERE pp.id = #{problemId} AND pp.is_public = true AND pp.is_active = true
+    </select>
+
+    <!-- 分页查询训练题目 -->
+    <select id="findPracticeProblemsWithPage" resultMap="PracticeProblemDetailResultMap">
+        SELECT pp.id, pp.name, pp.description, pp.type, pp.category, pp.difficulty,
+               pp.flag, pp.file_path, pp.file_url, pp.docker_image, pp.is_public, pp.is_active,
+               pp.created_by, pp.created_at, pp.updated_at,
+               u.username as created_by_name,
+               CASE WHEN ps.id IS NOT NULL THEN true ELSE false END as is_solved
+        FROM practice_problems pp
+        LEFT JOIN users u ON pp.created_by = u.id
+        LEFT JOIN practice_submissions ps ON pp.id = ps.problem_id AND ps.user_id = #{userId}
+        WHERE 1=1
+        <if test="isPublic != null">
+            AND pp.is_public = #{isPublic}
+        </if>
+        <if test="isActive != null">
+            AND pp.is_active = #{isActive}
+        </if>
+        <if test="type != null">
+            AND pp.type = #{type}
+        </if>
+        <if test="category != null">
+            AND pp.category = #{category}
+        </if>
+        <if test="difficulty != null">
+            AND pp.difficulty = #{difficulty}
+        </if>
+        <if test="createdBy != null">
+            AND pp.created_by = #{createdBy}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND pp.name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY pp.created_at DESC
+    </select>
+
+    <!-- 统计训练题目数量 -->
+    <select id="countPracticeProblems" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM practice_problems
+        WHERE 1=1
+        <if test="isPublic != null">
+            AND is_public = #{isPublic}
+        </if>
+        <if test="isActive != null">
+            AND is_active = #{isActive}
+        </if>
+        <if test="type != null">
+            AND type = #{type}
+        </if>
+        <if test="category != null">
+            AND category = #{category}
+        </if>
+        <if test="difficulty != null">
+            AND difficulty = #{difficulty}
+        </if>
+        <if test="createdBy != null">
+            AND created_by = #{createdBy}
+        </if>
+    </select>
+
+    <!-- 更新训练题目状态 -->
+    <update id="updatePracticeProblemStatus">
+        UPDATE practice_problems
+        SET is_active = #{isActive},
+            updated_at = NOW()
+        WHERE id = #{problemId}
+    </update>
+
+    <!-- 更新训练题目公开状态 -->
+    <update id="updatePracticeProblemPublicStatus">
+        UPDATE practice_problems
+        SET is_public = #{isPublic},
+            updated_at = NOW()
+        WHERE id = #{problemId}
+    </update>
+
+    <!-- 获取训练题目统计信息 -->
+    <select id="getPracticeProblemStats" resultType="java.util.Map">
+        SELECT 
+            pp.id as problemId,
+            pp.name as problemName,
+            COUNT(ps.id) as totalSubmissions,
+            COUNT(CASE WHEN ps.is_correct = true THEN 1 END) as correctSubmissions,
+            COUNT(DISTINCT ps.user_id) as solvedUsers,
+            ROUND(AVG(submission_count), 1) as averageAttempts,
+            CASE 
+                WHEN COUNT(CASE WHEN ps.is_correct = true THEN 1 END) / COUNT(ps.id) &gt; 0.7 THEN 'EASY'
+                WHEN COUNT(CASE WHEN ps.is_correct = true THEN 1 END) / COUNT(ps.id) &gt; 0.3 THEN 'MEDIUM'
+                ELSE 'HARD'
+            END as difficultyRating
+        FROM practice_problems pp
+        LEFT JOIN practice_submissions ps ON pp.id = ps.problem_id
+        LEFT JOIN (
+            SELECT problem_id, user_id, COUNT(*) as submission_count
+            FROM practice_submissions
+            GROUP BY problem_id, user_id
+        ) sc ON pp.id = sc.problem_id
+        WHERE pp.id = #{problemId}
+        GROUP BY pp.id, pp.name
+    </select>
+
+</mapper>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.MessageMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.Message">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="sender_id" property="senderId" jdbcType="BIGINT"/>
+        <result column="receiver_id" property="receiverId" jdbcType="BIGINT"/>
+        <result column="type" property="type" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="is_read" property="isRead" jdbcType="BOOLEAN"/>
+        <result column="related_id" property="relatedId" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 消息详情映射（包含发送者信息） -->
+    <resultMap id="MessageDetailResultMap" type="java.util.Map">
+        <result column="id" property="id" jdbcType="BIGINT"/>
+        <result column="sender_id" property="senderId" jdbcType="BIGINT"/>
+        <result column="sender_name" property="senderName" jdbcType="VARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="is_read" property="isRead" jdbcType="BOOLEAN"/>
+        <result column="related_id" property="relatedId" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, sender_id, receiver_id, type, title, content, is_read, related_id, created_at
+    </sql>
+
+    <!-- 根据接收者ID查找消息 -->
+    <select id="findByReceiverId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM messages
+        WHERE receiver_id = #{receiverId}
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据接收者ID和消息类型查找消息 -->
+    <select id="findByReceiverIdAndType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM messages
+        WHERE receiver_id = #{receiverId} AND type = #{type}
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 查找未读消息数量 -->
+    <select id="countUnreadByReceiverId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM messages
+        WHERE receiver_id = #{receiverId} AND is_read = false
+    </select>
+
+    <!-- 标记消息为已读 -->
+    <update id="markAsRead">
+        UPDATE messages
+        SET is_read = true
+        WHERE id = #{id}
+    </update>
+
+    <!-- 标记用户所有消息为已读 -->
+    <update id="markAllAsReadByReceiverId">
+        UPDATE messages
+        SET is_read = true
+        WHERE receiver_id = #{receiverId}
+    </update>
+
+    <!-- 获取用户消息列表（包含发送者信息） -->
+    <select id="selectUserMessagesWithSenderInfo" resultMap="MessageDetailResultMap">
+        SELECT m.id, m.sender_id, u.username as sender_name, m.type, m.title, m.content,
+               m.is_read, m.related_id, m.created_at
+        FROM messages m
+        LEFT JOIN users u ON m.sender_id = u.id
+        WHERE m.receiver_id = #{userId}
+        ORDER BY m.created_at DESC
+    </select>
+
+    <!-- 分页查询消息 -->
+    <select id="findMessagesWithPage" resultMap="MessageDetailResultMap">
+        SELECT m.id, m.sender_id, u.username as sender_name, m.type, m.title, m.content,
+               m.is_read, m.related_id, m.created_at
+        FROM messages m
+        LEFT JOIN users u ON m.sender_id = u.id
+        WHERE 1=1
+        <if test="receiverId != null">
+            AND m.receiver_id = #{receiverId}
+        </if>
+        <if test="senderId != null">
+            AND m.sender_id = #{senderId}
+        </if>
+        <if test="type != null">
+            AND m.type = #{type}
+        </if>
+        <if test="isRead != null">
+            AND m.is_read = #{isRead}
+        </if>
+        ORDER BY m.created_at DESC
+    </select>
+
+    <!-- 删除过期消息 -->
+    <delete id="deleteExpiredMessages">
+        DELETE FROM messages
+        WHERE created_at &lt; #{expiredDate}
+    </delete>
+
+</mapper>

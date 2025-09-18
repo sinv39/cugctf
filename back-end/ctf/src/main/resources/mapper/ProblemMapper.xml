@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.ProblemMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.Problem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="competition_id" property="competitionId" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="LONGVARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="category" property="category" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="difficulty" property="difficulty" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="max_score" property="maxScore" jdbcType="INTEGER"/>
+        <result column="min_score" property="minScore" jdbcType="INTEGER"/>
+        <result column="current_max_score" property="currentMaxScore" jdbcType="INTEGER"/>
+        <result column="decay_factor" property="decayFactor" jdbcType="DECIMAL"/>
+        <result column="flag" property="flag" jdbcType="VARCHAR"/>
+        <result column="file_path" property="filePath" jdbcType="VARCHAR"/>
+        <result column="docker_image" property="dockerImage" jdbcType="VARCHAR"/>
+        <result column="is_open" property="isOpen" jdbcType="BOOLEAN"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 题目详情映射（包含解决状态） -->
+    <resultMap id="ProblemDetailResultMap" type="java.util.Map">
+        <result column="id" property="id" jdbcType="BIGINT"/>
+        <result column="competition_id" property="competitionId" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="LONGVARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR"/>
+        <result column="category" property="category" jdbcType="VARCHAR"/>
+        <result column="difficulty" property="difficulty" jdbcType="VARCHAR"/>
+        <result column="max_score" property="maxScore" jdbcType="INTEGER"/>
+        <result column="min_score" property="minScore" jdbcType="INTEGER"/>
+        <result column="current_max_score" property="currentMaxScore" jdbcType="INTEGER"/>
+        <result column="decay_factor" property="decayFactor" jdbcType="DECIMAL"/>
+        <result column="flag" property="flag" jdbcType="VARCHAR"/>
+        <result column="file_path" property="filePath" jdbcType="VARCHAR"/>
+        <result column="file_url" property="fileUrl" jdbcType="VARCHAR"/>
+        <result column="docker_image" property="dockerImage" jdbcType="VARCHAR"/>
+        <result column="is_open" property="isOpen" jdbcType="BOOLEAN"/>
+        <result column="is_solved" property="isSolved" jdbcType="BOOLEAN"/>
+        <result column="container_status" property="containerStatus" jdbcType="VARCHAR"/>
+        <result column="access_url" property="accessUrl" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, competition_id, name, description, type, category, difficulty, 
+        max_score, min_score, current_max_score, decay_factor, flag, 
+        file_path, docker_image, is_open, created_at, updated_at
+    </sql>
+
+    <!-- 根据比赛ID查找题目 -->
+    <select id="findByCompetitionId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problems
+        WHERE competition_id = #{competitionId} AND is_open = true
+        ORDER BY created_at ASC
+    </select>
+
+    <!-- 根据类型查找题目 -->
+    <select id="findByType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problems
+        WHERE type = #{type} AND is_open = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据分类查找题目 -->
+    <select id="findByCategory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problems
+        WHERE category = #{category} AND is_open = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据难度查找题目 -->
+    <select id="findByDifficulty" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM problems
+        WHERE difficulty = #{difficulty} AND is_open = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 获取题目详情（包含解决状态和容器状态） -->
+    <select id="findProblemDetailById" resultMap="ProblemDetailResultMap">
+        SELECT p.id, p.competition_id, p.name, p.description, p.type, p.category, p.difficulty,
+               p.max_score, p.min_score, p.current_max_score, p.decay_factor, p.flag,
+               p.file_path, p.file_url, p.docker_image, p.is_open, p.created_at, p.updated_at,
+               CASE WHEN ps.id IS NOT NULL THEN true ELSE false END as is_solved,
+               ci.status as container_status, ci.access_url
+        FROM problems p
+        LEFT JOIN problem_submissions ps ON p.id = ps.problem_id AND ps.team_id = #{teamId}
+        LEFT JOIN container_instances ci ON p.id = ci.problem_id AND ci.team_id = #{teamId}
+        WHERE p.id = #{problemId}
+    </select>
+
+    <!-- 分页查询题目 -->
+    <select id="findProblemsWithPage" resultMap="ProblemDetailResultMap">
+        SELECT p.id, p.competition_id, p.name, p.description, p.type, p.category, p.difficulty,
+               p.max_score, p.min_score, p.current_max_score, p.decay_factor, p.flag,
+               p.file_path, p.file_url, p.docker_image, p.is_open, p.created_at, p.updated_at,
+               CASE WHEN ps.id IS NOT NULL THEN true ELSE false END as is_solved
+        FROM problems p
+        LEFT JOIN problem_submissions ps ON p.id = ps.problem_id AND ps.team_id = #{teamId}
+        WHERE 1=1
+        <if test="competitionId != null">
+            AND p.competition_id = #{competitionId}
+        </if>
+        <if test="type != null">
+            AND p.type = #{type}
+        </if>
+        <if test="category != null">
+            AND p.category = #{category}
+        </if>
+        <if test="difficulty != null">
+            AND p.difficulty = #{difficulty}
+        </if>
+        <if test="isOpen != null">
+            AND p.is_open = #{isOpen}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND p.name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 统计题目数量 -->
+    <select id="countProblems" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM problems
+        WHERE 1=1
+        <if test="competitionId != null">
+            AND competition_id = #{competitionId}
+        </if>
+        <if test="type != null">
+            AND type = #{type}
+        </if>
+        <if test="category != null">
+            AND category = #{category}
+        </if>
+        <if test="difficulty != null">
+            AND difficulty = #{difficulty}
+        </if>
+        <if test="isOpen != null">
+            AND is_open = #{isOpen}
+        </if>
+    </select>
+
+    <!-- 更新题目开放状态 -->
+    <update id="updateProblemOpenStatus">
+        UPDATE problems
+        SET is_open = #{isOpen},
+            updated_at = NOW()
+        WHERE id = #{problemId}
+    </update>
+
+    <!-- 更新题目分数 -->
+    <update id="updateProblemScore">
+        UPDATE problems
+        SET current_max_score = #{currentMaxScore},
+            updated_at = NOW()
+        WHERE id = #{problemId}
+    </update>
+
+</mapper>

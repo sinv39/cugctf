@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cugctf.mapper.CompetitionMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.cugctf.entity.Competition">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="LONGVARCHAR"/>
+        <result column="start_time" property="startTime" jdbcType="TIMESTAMP"/>
+        <result column="end_time" property="endTime" jdbcType="TIMESTAMP"/>
+        <result column="status" property="status" jdbcType="VARCHAR" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 比赛详情映射（包含创建者信息） -->
+    <resultMap id="CompetitionDetailResultMap" type="com.cugctf.entity.Competition" extends="BaseResultMap">
+        <result column="created_by_name" property="createdByName" jdbcType="VARCHAR"/>
+        <result column="participant_count" property="participantCount" jdbcType="INTEGER"/>
+        <result column="problem_count" property="problemCount" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, name, description, start_time, end_time, status, created_by, created_at, updated_at
+    </sql>
+
+    <!-- 查找进行中的比赛 -->
+    <select id="findOngoingCompetitions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM competitions
+        WHERE status = 'ONGOING' AND start_time &lt;= #{now} AND end_time &gt;= #{now}
+        ORDER BY start_time DESC
+    </select>
+
+    <!-- 查找即将开始的比赛 -->
+    <select id="findUpcomingCompetitions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM competitions
+        WHERE status = 'UPCOMING' AND start_time &gt; #{now}
+        ORDER BY start_time ASC
+    </select>
+
+    <!-- 查找已结束的比赛 -->
+    <select id="findFinishedCompetitions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM competitions
+        WHERE status = 'FINISHED' OR end_time &lt; #{now}
+        ORDER BY end_time DESC
+    </select>
+
+    <!-- 根据状态查找比赛 -->
+    <select id="findByStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM competitions
+        WHERE status = #{status}
+        ORDER BY 
+        <if test="status == 'UPCOMING'">
+            start_time ASC
+        </if>
+        <if test="status == 'ONGOING'">
+            start_time DESC
+        </if>
+        <if test="status == 'FINISHED'">
+            end_time DESC
+        </if>
+    </select>
+
+    <!-- 获取比赛详情（包含创建者信息） -->
+    <select id="findCompetitionDetailById" resultMap="CompetitionDetailResultMap">
+        SELECT c.id, c.name, c.description, c.start_time, c.end_time, c.status, 
+               c.created_by, c.created_at, c.updated_at,
+               u.username as created_by_name,
+               (SELECT COUNT(*) FROM competition_registrations cr WHERE cr.competition_id = c.id) as participant_count,
+               (SELECT COUNT(*) FROM problems p WHERE p.competition_id = c.id) as problem_count
+        FROM competitions c
+        LEFT JOIN users u ON c.created_by = u.id
+        WHERE c.id = #{competitionId}
+    </select>
+
+    <!-- 分页查询比赛 -->
+    <select id="findCompetitionsWithPage" resultMap="CompetitionDetailResultMap">
+        SELECT c.id, c.name, c.description, c.start_time, c.end_time, c.status, 
+               c.created_by, c.created_at, c.updated_at,
+               u.username as created_by_name,
+               (SELECT COUNT(*) FROM competition_registrations cr WHERE cr.competition_id = c.id) as participant_count,
+               (SELECT COUNT(*) FROM problems p WHERE p.competition_id = c.id) as problem_count
+        FROM competitions c
+        LEFT JOIN users u ON c.created_by = u.id
+        WHERE 1=1
+        <if test="status != null">
+            AND c.status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND c.name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY 
+        <if test="status == 'UPCOMING'">
+            c.start_time ASC
+        </if>
+        <if test="status == 'ONGOING'">
+            c.start_time DESC
+        </if>
+        <if test="status == 'FINISHED'">
+            c.end_time DESC
+        </if>
+        <if test="status == null">
+            c.created_at DESC
+        </if>
+    </select>
+
+    <!-- 统计比赛数量 -->
+    <select id="countCompetitions" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM competitions
+        WHERE 1=1
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <!-- 更新比赛状态 -->
+    <update id="updateCompetitionStatus">
+        UPDATE competitions
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{competitionId}
+    </update>
+
+    <!-- 检查用户是否已报名比赛 -->
+    <select id="checkUserRegistration" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM competition_registrations cr
+        INNER JOIN team_members tm ON cr.team_id = tm.team_id
+        WHERE cr.competition_id = #{competitionId} AND tm.user_id = #{userId}
+    </select>
+
+</mapper>
